@@ -46,18 +46,7 @@ pub fn parse_icann_domain_whois_info(whois_info: &str) -> DomainProps<'_> {
         }
 
         if let Some(status) = value_after(line, "Domain Status:") {
-            // Status values look like "redemptionPeriod https://icann.org/epp#redemptionPeriod"
-            let status = match status.split_whitespace().next() {
-                Some("autoRenewPeriod") => DomainStatus::ExpiredGracePeriod,
-                Some("redemptionPeriod") => DomainStatus::ExpiredRedemptionPeriod,
-                Some("pendingDelete") => DomainStatus::ExpiredPendingDelete,
-                _ => continue,
-            };
-            // Registries list pendingDelete alongside redemptionPeriod during the
-            // redemption grace period, so keep the most specific one
-            if expiry_stage(&status) > domain_props.status.as_ref().map_or(0, expiry_stage) {
-                domain_props.status = Some(status);
-            }
+            update_icann_status(&mut domain_props.status, status);
         }
     }
 
@@ -66,6 +55,27 @@ pub fn parse_icann_domain_whois_info(whois_info: &str) -> DomainProps<'_> {
     }
 
     domain_props
+}
+
+pub(super) fn update_icann_status(current: &mut Option<DomainStatus>, raw_status: &str) {
+    // Status values look like "redemptionPeriod https://icann.org/epp#redemptionPeriod"
+    let Some(token) = raw_status.split_whitespace().next() else {
+        return;
+    };
+    let status = if token.eq_ignore_ascii_case("autoRenewPeriod") {
+        DomainStatus::ExpiredGracePeriod
+    } else if token.eq_ignore_ascii_case("redemptionPeriod") {
+        DomainStatus::ExpiredRedemptionPeriod
+    } else if token.eq_ignore_ascii_case("pendingDelete") {
+        DomainStatus::ExpiredPendingDelete
+    } else {
+        return;
+    };
+    // Registries list pendingDelete alongside redemptionPeriod during the
+    // redemption grace period, so keep the most specific one
+    if expiry_stage(&status) > current.as_ref().map_or(0, expiry_stage) {
+        *current = Some(status);
+    }
 }
 
 fn expiry_stage(status: &DomainStatus) -> u8 {

@@ -419,6 +419,27 @@ mod passing {
     }
 
     #[test]
+    fn cisa_gov_format() {
+        let whois_response = "\
+Domain Name: whitehouse.gov
+Registry Expiry Date: 2027-01-01T00:00:00Z
+Registrar: get.gov
+Domain Status: serverTransferProhibited https://icann.org/epp#serverTransferProhibited
+";
+        let domain_props = whoisthere::parse_domain_whois_info("whitehouse.gov", whois_response)
+            .expect("TLD should be supported");
+        assert_eq!(domain_props.name, "whitehouse.gov");
+        assert_eq!(domain_props.whois_service, Some(WhoisService::Dotgov));
+        assert_eq!(domain_props.is_registered, Some(true));
+        assert_eq!(
+            domain_props.expiry_date,
+            Some("2027-01-01T00:00:00+00:00".to_string())
+        );
+        assert_eq!(domain_props.registrar, Some("get.gov"));
+        assert_eq!(domain_props.status, Some(DomainStatus::Active));
+    }
+
+    #[test]
     fn yandex_ru() {
         let domain_name = "yandex.ru";
         let whois_response = fixture(domain_name);
@@ -635,6 +656,18 @@ mod failing {
         assert_eq!(domain_props.whois_service, Some(WhoisService::Dotgov));
         assert_eq!(domain_props.is_registered, Some(false));
         assert_eq!(domain_props.expiry_date, None);
+    }
+
+    #[test]
+    fn dotgov_banner_only_and_cisa_unregistered() {
+        let banner_only = "% DOTGOV WHOIS Server ready\n";
+        let props = whoisthere::parse_domain_whois_info("example.gov", banner_only).unwrap();
+        assert_eq!(props.is_registered, None);
+        assert_eq!(props.name, "");
+
+        let cisa_unregistered = "Domain not found.\n";
+        let props = whoisthere::parse_domain_whois_info("example.gov", cisa_unregistered).unwrap();
+        assert_eq!(props.is_registered, Some(false));
     }
 
     #[test]
