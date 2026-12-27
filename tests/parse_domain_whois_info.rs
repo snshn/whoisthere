@@ -251,6 +251,39 @@ mod passing {
     }
 
     #[test]
+    fn jprs_organizational_and_non_active_statuses() {
+        let org_jp = "\
+a. [Domain Name]                EXAMPLE.CO.JP
+[State]                         Connected (2027/05/31)
+";
+        let props = whoisthere::parse_domain_whois_info("example.co.jp", org_jp).unwrap();
+        assert_eq!(props.name, "EXAMPLE.CO.JP");
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(
+            props.expiry_date,
+            Some("2027-05-31T00:00:00+00:00".to_string())
+        );
+        assert_eq!(props.status, Some(DomainStatus::Active));
+
+        let suspended = "\
+[Domain Name]                   EXAMPLE.JP
+[Expires on]                    2026/03/31
+[Status]                        Suspended
+";
+        let props = whoisthere::parse_domain_whois_info("example.jp", suspended).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, None);
+
+        let deleting = "\
+[Domain Name]                   EXAMPLE.JP
+[Status]                        To be deleted
+";
+        let props = whoisthere::parse_domain_whois_info("example.jp", deleting).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, Some(DomainStatus::ExpiredPendingDelete));
+    }
+
+    #[test]
     fn github_com() {
         let domain_name = "github.com";
         let whois_response = fixture(domain_name);
