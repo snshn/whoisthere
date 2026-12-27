@@ -15,6 +15,7 @@ use crate::parsers::rnids::parse_rnids_domain_whois_info;
 use crate::parsers::tcinet::parse_tcinet_domain_whois_info;
 
 /// The registry (WHOIS service) whose response format was used for parsing
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WhoisService {
     Dotgov,
@@ -50,6 +51,7 @@ impl WhoisService {
 }
 
 /// Lifecycle stage of a registered domain
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DomainStatus {
     Active,                  // Bought and paid for (unexpired)
@@ -58,6 +60,7 @@ pub enum DomainStatus {
     ExpiredPendingDelete,    // Expired (5 more days on top of grace and redemption periods)
 }
 
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WhoIsThereError {
     /// No parser is available for the domain name's top-level domain
@@ -78,6 +81,7 @@ impl std::error::Error for WhoIsThereError {}
 ///
 /// String slices borrow from the WHOIS response that was parsed.
 /// Fields are `None` when the response didn't contain that information.
+#[non_exhaustive]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DomainProps<'t> {
     /// Domain name as spelled in the response (registries differ in letter case);
