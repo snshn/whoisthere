@@ -344,12 +344,38 @@ mod passing {
         assert_eq!(domain_props.name, "rustup.rs");
         assert_eq!(domain_props.whois_service, Some(WhoisService::Rnids));
         assert_eq!(domain_props.is_registered, Some(true));
+        // RNIDS timestamps are in Serbian local time (CET = UTC+1 in January)
         assert_eq!(
             domain_props.expiry_date,
-            Some("2026-01-26T18:43:08+00:00".to_string())
+            Some("2026-01-26T17:43:08+00:00".to_string())
         );
         assert_eq!(domain_props.registrar, Some("Webglobe d.o.o."));
         assert_eq!(domain_props.status, Some(DomainStatus::Active));
+    }
+
+    #[test]
+    fn rnids_summer_time_and_expired_statuses() {
+        let expired = "\
+Domain name: expired.rs
+Domain status: Locked https://www.rnids.rs/en/domain-name-status-codes#Locked
+Domain status: Expired https://www.rnids.rs/en/domain-name-status-codes#Expired
+Expiration date: 15.07.2026 12:00:00
+";
+        let props = whoisthere::parse_domain_whois_info("expired.rs", expired).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(
+            props.expiry_date,
+            Some("2026-07-15T10:00:00+00:00".to_string())
+        );
+        assert_eq!(props.status, Some(DomainStatus::ExpiredGracePeriod));
+
+        let redemption = "\
+Domain name: redemption.rs
+Domain status: In redemption period
+";
+        let props = whoisthere::parse_domain_whois_info("redemption.rs", redemption).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, Some(DomainStatus::ExpiredRedemptionPeriod));
     }
 
     #[test]
