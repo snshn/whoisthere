@@ -667,6 +667,48 @@ mod failing {
     }
 
     #[test]
+    fn icann_unregistered_variants_and_referrals() {
+        let cases = [
+            ("example.org", "NOT FOUND\n", ""),
+            ("example.ca", "Not found: example.ca\n", "example.ca"),
+            ("example.us", "No Data Found\n", ""),
+            ("example.xyz", "DOMAIN NOT FOUND\n", ""),
+            (
+                "example.fm",
+                "The queried object does not exist: DOMAIN NOT FOUND\n",
+                "",
+            ),
+            ("example.net", "   No match for \"EXAMPLE.NET\".  \n", "EXAMPLE.NET"),
+        ];
+        for (domain, response, expected_name) in cases {
+            let props = whoisthere::parse_domain_whois_info(domain, response).unwrap();
+            assert_eq!(props.is_registered, Some(false), "{}", domain);
+            assert_eq!(props.name, expected_name, "{}", domain);
+        }
+
+        // Concatenated registry + registrar WHOIS where registrar fails or has malformed expiry
+        let referral = "\
+Domain Name: EXAMPLE.COM
+Registry Expiry Date: 2028-01-01T00:00:00Z
+Registrar: Example Registrar
+
+Domain Name: example.com
+Registry Expiry Date: REDACTED
+Registrar: Reseller Name
+Domain not found.
+";
+        let props = whoisthere::parse_domain_whois_info("example.com", referral).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.name, "EXAMPLE.COM");
+        assert_eq!(
+            props.expiry_date,
+            Some("2028-01-01T00:00:00+00:00".to_string())
+        );
+        assert_eq!(props.registrar, Some("Example Registrar"));
+        assert_eq!(props.status, Some(DomainStatus::Active));
+    }
+
+    #[test]
     fn icann_expired_statuses() {
         let cases = [
             ("autoRenewPeriod", DomainStatus::ExpiredGracePeriod),

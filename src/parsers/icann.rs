@@ -10,37 +10,44 @@ pub fn parse_icann_domain_whois_info(whois_info: &str) -> DomainProps<'_> {
     };
 
     for line in whois_info.lines() {
+        let line = line.trim();
         if line.is_empty() {
             continue;
         }
 
-        if line == "Domain not found." {
-            domain_props.is_registered = Some(false);
-            break;
+        if domain_props.is_registered != Some(true) {
+            match parse_unregistered(line) {
+                Some(Some(name)) => {
+                    domain_props.is_registered = Some(false);
+                    domain_props.name = name;
+                    break;
+                }
+                Some(None) => {
+                    domain_props.is_registered = Some(false);
+                    break;
+                }
+                None => {}
+            }
         }
-
-        if let Some(name) = between(line, "No match for domain \"", "\".") {
-            domain_props.is_registered = Some(false);
-            domain_props.name = name;
-            break;
-        }
-
-        let line = line.trim();
 
         if let Some(expires) = value_after(line, "Registry Expiry Date:") {
-            domain_props.expiry_date = rfc3339_to_rfc3339(expires);
+            if domain_props.expiry_date.is_none() {
+                domain_props.expiry_date = rfc3339_to_rfc3339(expires);
+            }
             domain_props.is_registered = Some(true);
             continue;
         }
 
         if let Some(registrar) = value_after(line, "Registrar:") {
             // TODO: scan following lines, use struct { name, url }
-            domain_props.registrar = Some(registrar);
+            domain_props.registrar.get_or_insert(registrar);
             continue;
         }
 
         if let Some(name) = value_after(line, "Domain Name:") {
-            domain_props.name = name;
+            if domain_props.name.is_empty() {
+                domain_props.name = name;
+            }
             domain_props.is_registered = Some(true);
             continue;
         }
@@ -55,6 +62,26 @@ pub fn parse_icann_domain_whois_info(whois_info: &str) -> DomainProps<'_> {
     }
 
     domain_props
+}
+
+fn parse_unregistered(line: &str) -> Option<Option<&str>> {
+    if let Some(name) = between(line, "No match for domain \"", "\".")
+        .or_else(|| between(line, "No match for \"", "\"."))
+        .or_else(|| value_after(line, "Not found:"))
+    {
+        return Some(Some(name));
+    }
+
+    if line.eq_ignore_ascii_case("Domain not found.")
+        || line.eq_ignore_ascii_case("Domain not found")
+        || line.eq_ignore_ascii_case("NOT FOUND")
+        || line.eq_ignore_ascii_case("No Data Found")
+        || line.starts_with("The queried object does not exist:")
+    {
+        return Some(None);
+    }
+
+    None
 }
 
 pub(super) fn update_icann_status(current: &mut Option<DomainStatus>, raw_status: &str) {
