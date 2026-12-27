@@ -8,6 +8,8 @@ repository = "https://github.com/snshn/whoisthere"
 edition = "2024"
 rust-version = "1.85"
 license = "CC0-1.0"
+keywords = ["whois", "domain", "dns", "parser"]
+categories = ["parsing", "network-programming"]
 
 [dependencies]
 chrono = { version = "0.4.40", default-features = false, features = ["std"] }
