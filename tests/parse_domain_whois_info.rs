@@ -45,6 +45,17 @@ mod passing {
     }
 
     #[test]
+    fn domain_name_can_be_temporary() {
+        let whois_response = fixture("github.com");
+        let domain_props = {
+            let temporary_name = String::from("github.com");
+            whoisthere::parse_domain_whois_info(&temporary_name, &whois_response)
+                .expect("TLD should be supported")
+        };
+        assert_eq!(domain_props.name, "GITHUB.COM");
+    }
+
+    #[test]
     fn wayv_ai() {
         let domain_name = "wayv.ai";
         let whois_response = fixture(domain_name);
@@ -451,6 +462,10 @@ mod failing {
         for domain_name in [
             "com",
             ".",
+            "..",
+            ".com",
+            "example.com..",
+            "example..com",
             "example.de",
             "example.com.de",
             "examplecom",
