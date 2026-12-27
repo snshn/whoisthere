@@ -30,6 +30,25 @@ pub enum WhoisService {
     Tcinet,
 }
 
+impl WhoisService {
+    /// Parses a raw WHOIS response using this registry's format
+    pub fn parse(self, whois_info: &str) -> DomainProps<'_> {
+        match self {
+            WhoisService::Dotgov => parse_dotgov_domain_whois_info(whois_info),
+            WhoisService::Educause => parse_educause_domain_whois_info(whois_info),
+            WhoisService::Icann => parse_icann_domain_whois_info(whois_info),
+            WhoisService::Isnic => parse_isnic_domain_whois_info(whois_info),
+            WhoisService::IsocIl => parse_isocil_domain_whois_info(whois_info),
+            WhoisService::Jprs => parse_jprs_domain_whois_info(whois_info),
+            WhoisService::Krnic => parse_krnic_domain_whois_info(whois_info),
+            WhoisService::NicIt => parse_nicit_domain_whois_info(whois_info),
+            WhoisService::Nominet => parse_nominet_domain_whois_info(whois_info),
+            WhoisService::Rnids => parse_rnids_domain_whois_info(whois_info),
+            WhoisService::Tcinet => parse_tcinet_domain_whois_info(whois_info),
+        }
+    }
+}
+
 /// Lifecycle stage of a registered domain
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DomainStatus {
@@ -94,31 +113,29 @@ pub fn parse_domain_whois_info<'t>(
     }
     let tld = tld.to_ascii_lowercase();
 
-    let parse = match tld.as_str() {
+    let service = match tld.as_str() {
         // ccTLDs whose registries use the ICANN format
-        "ai" | "ca" | "cc" | "co" | "fm" | "io" | "me" | "sh" | "tv" | "us" => {
-            parse_icann_domain_whois_info
-        }
-        "edu" => parse_educause_domain_whois_info,
-        "gov" => parse_dotgov_domain_whois_info,
-        "il" => parse_isocil_domain_whois_info,
-        "is" => parse_isnic_domain_whois_info,
-        "it" => parse_nicit_domain_whois_info,
-        "jp" => parse_jprs_domain_whois_info,
-        "kr" => parse_krnic_domain_whois_info,
-        "rs" => parse_rnids_domain_whois_info,
-        "ru" => parse_tcinet_domain_whois_info,
-        "uk" => parse_nominet_domain_whois_info,
+        "ai" | "ca" | "cc" | "co" | "fm" | "io" | "me" | "sh" | "tv" | "us" => WhoisService::Icann,
+        "edu" => WhoisService::Educause,
+        "gov" => WhoisService::Dotgov,
+        "il" => WhoisService::IsocIl,
+        "is" => WhoisService::Isnic,
+        "it" => WhoisService::NicIt,
+        "jp" => WhoisService::Jprs,
+        "kr" => WhoisService::Krnic,
+        "rs" => WhoisService::Rnids,
+        "ru" => WhoisService::Tcinet,
+        "uk" => WhoisService::Nominet,
         // Not under contract with ICANN, and no ICANN-format WHOIS
         "arpa" | "int" | "mil" => return Err(WhoIsThereError::UnsupportedTld),
         // Every other gTLD: registries under contract with ICANN must use its format.
         // Two-letter TLDs are country codes, and internationalized ("xn--") TLDs
         // include country codes too, so those stay unsupported unless listed above.
         gtld if gtld.len() > 2 && gtld.bytes().all(|b| b.is_ascii_lowercase()) => {
-            parse_icann_domain_whois_info
+            WhoisService::Icann
         }
         _ => return Err(WhoIsThereError::UnsupportedTld),
     };
 
-    Ok(parse(whois_info))
+    Ok(service.parse(whois_info))
 }
