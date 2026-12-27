@@ -10,27 +10,47 @@ pub fn parse_tcinet_domain_whois_info(whois_info: &str) -> DomainProps<'_> {
     };
 
     for line in whois_info.lines() {
+        let line = line.trim();
         if line.is_empty() {
             continue;
         }
 
-        if line == "No entries found for the selected source(s)." {
+        if domain_props.is_registered != Some(true)
+            && line == "No entries found for the selected source(s)."
+        {
             domain_props.is_registered = Some(false);
             break;
         }
 
         if let Some(expires) = value_after(line, "paid-till:") {
-            domain_props.expiry_date = rfc3339_to_rfc3339(expires);
+            if domain_props.expiry_date.is_none() {
+                domain_props.expiry_date = rfc3339_to_rfc3339(expires);
+            }
             domain_props.is_registered = Some(true);
         } else if let Some(registrar) = value_after(line, "registrar:") {
             // TODO: scan following lines, use struct { name, url }
-            domain_props.registrar = Some(registrar);
+            domain_props.registrar.get_or_insert(registrar);
         } else if let Some(name) = value_after(line, "domain:") {
-            domain_props.name = name;
-        } else if value_after(line, "state:")
-            .is_some_and(|state| state.split(',').any(|s| s.trim() == "REGISTERED"))
-        {
-            domain_props.status = Some(DomainStatus::Active);
+            if domain_props.name.is_empty() {
+                domain_props.name = name;
+            }
+            domain_props.is_registered = Some(true);
+        } else if let Some(state) = value_after(line, "state:") {
+            let mut registered = false;
+            let mut delegated = false;
+            for token in state.split(',').map(str::trim) {
+                if token == "REGISTERED" {
+                    registered = true;
+                } else if token == "DELEGATED" {
+                    delegated = true;
+                }
+            }
+            if registered {
+                domain_props.is_registered = Some(true);
+                if delegated {
+                    domain_props.status = Some(DomainStatus::Active);
+                }
+            }
         }
     }
 
