@@ -429,6 +429,7 @@ Domain status: In redemption period
             Some("2025-02-05T00:00:00+00:00".to_string())
         );
         assert_eq!(domain_props.registrar, Some("LiveDNS Ltd"));
+        assert_eq!(domain_props.status, Some(DomainStatus::Active));
     }
 
     #[test]
@@ -706,6 +707,18 @@ mod failing {
         assert_eq!(domain_props.whois_service, Some(WhoisService::IsocIl));
         assert_eq!(domain_props.is_registered, Some(false));
         assert_eq!(domain_props.expiry_date, None);
+    }
+
+    #[test]
+    fn isocil_empty_and_error_responses_are_unknown() {
+        for response in ["", "% Quota exceeded\n", "connection reset\n"] {
+            let props = whoisthere::parse_domain_whois_info("example.co.il", response).unwrap();
+            assert_eq!(props.is_registered, None, "{}", response);
+        }
+
+        let no_data = "% No data was found to match the request criteria.\n";
+        let props = whoisthere::parse_domain_whois_info("example.co.il", no_data).unwrap();
+        assert_eq!(props.is_registered, Some(false));
     }
 
     #[test]
