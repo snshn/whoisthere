@@ -515,6 +515,49 @@ Domain Status: serverTransferProhibited https://icann.org/epp#serverTransferProh
         assert_eq!(domain_props.registrar, Some("RU-CENTER-RU"));
         assert_eq!(domain_props.status, Some(DomainStatus::Active));
     }
+
+    #[test]
+    fn parser_edge_cases() {
+        // KRNIC: ASCII apostrophe unregistered & empty registrar name before URL
+        let kr_unreg =
+            "The requested domain was not found in the Registry or Registrar's WHOIS Server.\n";
+        let props = whoisthere::parse_domain_whois_info("example.kr", kr_unreg).unwrap();
+        assert_eq!(props.is_registered, Some(false));
+
+        let kr_reg = "Domain Name : example.kr\nAuthorized Agency : (http://example.kr)\n";
+        let props = whoisthere::parse_domain_whois_info("example.kr", kr_reg).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.registrar, None);
+
+        // Nominet: unindented headers & Renewal required status
+        let uk_grace = "\
+Domain name:
+    example.co.uk
+Registration status:
+    Renewal required.
+";
+        let props = whoisthere::parse_domain_whois_info("example.co.uk", uk_grace).unwrap();
+        assert_eq!(props.name, "example.co.uk");
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, Some(DomainStatus::ExpiredGracePeriod));
+
+        // NIC-IT: compound statuses
+        let it_active = "Domain: example.it\nStatus: ok / clientTransferProhibited\n";
+        let props = whoisthere::parse_domain_whois_info("example.it", it_active).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, Some(DomainStatus::Active));
+
+        let it_rgp = "Domain: example.it\nStatus: pendingDelete / redemptionPeriod\n";
+        let props = whoisthere::parse_domain_whois_info("example.it", it_rgp).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, Some(DomainStatus::ExpiredRedemptionPeriod));
+
+        // TCINET: NOT DELEGATED should not be treated as Active
+        let ru_not_delegated = "domain: EXAMPLE.RU\nstate: REGISTERED, NOT DELEGATED, VERIFIED\n";
+        let props = whoisthere::parse_domain_whois_info("example.ru", ru_not_delegated).unwrap();
+        assert_eq!(props.is_registered, Some(true));
+        assert_eq!(props.status, None);
+    }
 }
 
 //  ███████╗ █████╗ ██╗██╗     ██╗███╗   ██╗ ██████╗
