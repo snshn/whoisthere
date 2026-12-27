@@ -81,15 +81,18 @@ pub struct DomainProps<'t> {
 ///
 /// Returns [`WhoIsThereError::UnsupportedTld`] if the TLD isn't supported.
 pub fn parse_domain_whois_info<'t>(
-    domain_name: &'t str,
+    domain_name: &str,
     whois_info: &'t str,
 ) -> Result<DomainProps<'t>, WhoIsThereError> {
     // Accept fully-qualified names ("example.com.") and any letter case
-    let tld = domain_name
-        .trim_end_matches('.')
+    let domain = domain_name.strip_suffix('.').unwrap_or(domain_name);
+    let (prefix, tld) = domain
         .rsplit_once('.')
-        .map(|(_, tld)| tld.to_ascii_lowercase())
         .ok_or(WhoIsThereError::UnsupportedTld)?;
+    if prefix.is_empty() || prefix.ends_with('.') {
+        return Err(WhoIsThereError::UnsupportedTld);
+    }
+    let tld = tld.to_ascii_lowercase();
 
     let parse = match tld.as_str() {
         // ccTLDs whose registries use the ICANN format
