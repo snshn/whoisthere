@@ -1,6 +1,6 @@
 // Helpers shared by the WHOIS parsers
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Utc};
 
 /// Returns the trimmed text following `prefix`, if `line` starts with it and that text isn't empty.
 ///
@@ -31,11 +31,26 @@ pub fn date_to_rfc3339(value: &str, format: &str) -> Option<String> {
         .map(|date| date.and_time(NaiveTime::MIN).and_utc().to_rfc3339())
 }
 
-/// Parses a date and time without an offset as UTC, formatted as RFC 3339.
-pub fn datetime_to_rfc3339(value: &str, format: &str) -> Option<String> {
-    NaiveDateTime::parse_from_str(value, format)
-        .ok()
-        .map(|datetime| datetime.and_utc().to_rfc3339())
+/// Parses a Central European local datetime (CET `+01:00` / CEST `+02:00`,
+/// EU DST rules) and converts it to an RFC 3339 timestamp in UTC.
+pub fn cet_datetime_to_rfc3339(value: &str, format: &str) -> Option<String> {
+    let datetime = NaiveDateTime::parse_from_str(value, format).ok()?;
+    let year = datetime.year();
+    let dst_start = last_sunday(year, 3)?.and_hms_opt(2, 0, 0)?;
+    let dst_end = last_sunday(year, 10)?.and_hms_opt(3, 0, 0)?;
+    let offset_hours = if datetime >= dst_start && datetime < dst_end {
+        2
+    } else {
+        1
+    };
+    let utc = datetime.checked_sub_signed(TimeDelta::hours(offset_hours))?;
+    Some(utc.and_utc().to_rfc3339())
+}
+
+fn last_sunday(year: i32, month: u32) -> Option<NaiveDate> {
+    let last_day = NaiveDate::from_ymd_opt(year, month, 31)?;
+    let offset = last_day.weekday().num_days_from_sunday();
+    NaiveDate::from_ymd_opt(year, month, 31 - offset)
 }
 
 /// Normalizes an RFC 3339 / ISO 8601 timestamp (e.g. `2021-04-09T03:02:37Z`) to UTC.
@@ -74,7 +89,7 @@ mod tests {
     fn malformed_dates_are_none() {
         assert_eq!(date_to_rfc3339("not a date", "%Y-%m-%d"), None);
         assert_eq!(
-            datetime_to_rfc3339("31.02.2020 00:00:00", "%d.%m.%Y %H:%M:%S"),
+            cet_datetime_to_rfc3339("31.02.2020 00:00:00", "%d.%m.%Y %H:%M:%S"),
             None
         );
         assert_eq!(rfc3339_to_rfc3339("yesterday"), None);
@@ -85,6 +100,14 @@ mod tests {
         assert_eq!(
             date_to_rfc3339("2023-04-15", "%Y-%m-%d"),
             Some("2023-04-15T00:00:00+00:00".to_string())
+        );
+        assert_eq!(
+            cet_datetime_to_rfc3339("26.01.2026 18:43:08", "%d.%m.%Y %H:%M:%S"),
+            Some("2026-01-26T17:43:08+00:00".to_string())
+        );
+        assert_eq!(
+            cet_datetime_to_rfc3339("15.07.2026 18:43:08", "%d.%m.%Y %H:%M:%S"),
+            Some("2026-07-15T16:43:08+00:00".to_string())
         );
         assert_eq!(
             rfc3339_to_rfc3339("2022-10-01T00:00:00+03:00"),
