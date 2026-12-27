@@ -56,6 +56,15 @@ mod passing {
     }
 
     #[test]
+    fn parse_directly_with_whois_service() {
+        let whois_response = fixture("github.com");
+        let domain_props = WhoisService::Icann.parse(&whois_response);
+        assert_eq!(domain_props.name, "GITHUB.COM");
+        assert_eq!(domain_props.whois_service, Some(WhoisService::Icann));
+        assert_eq!(domain_props.is_registered, Some(true));
+    }
+
+    #[test]
     fn wayv_ai() {
         let domain_name = "wayv.ai";
         let whois_response = fixture(domain_name);
