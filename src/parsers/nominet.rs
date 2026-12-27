@@ -43,7 +43,10 @@ pub fn parse_nominet_domain_whois_info(whois_info: &str) -> DomainProps<'_> {
             "Relevant dates:" => Some(Group::RelevantDates),
             "Registration status:" => Some(Group::RegistrationStatus),
             "Name servers:" => Some(Group::NameServers),
-            "Registrant:" | "Registrant type:" | "Registrant's address:" | "Trading name:"
+            "Registrant:"
+            | "Registrant type:"
+            | "Registrant's address:"
+            | "Trading name:"
             | "DNSSEC:" => Some(Group::No),
             _ => None,
         };

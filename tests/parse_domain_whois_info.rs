@@ -730,7 +730,11 @@ mod failing {
                 "The queried object does not exist: DOMAIN NOT FOUND\n",
                 "",
             ),
-            ("example.net", "   No match for \"EXAMPLE.NET\".  \n", "EXAMPLE.NET"),
+            (
+                "example.net",
+                "   No match for \"EXAMPLE.NET\".  \n",
+                "EXAMPLE.NET",
+            ),
         ];
         for (domain, response, expected_name) in cases {
             let props = whoisthere::parse_domain_whois_info(domain, response).unwrap();
