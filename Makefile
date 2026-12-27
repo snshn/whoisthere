@@ -19,10 +19,6 @@ format_check:
 	@cargo fmt --all -- --check
 .PHONY: format_check
 
-install:
-	@cargo install --force --locked --path .
-.PHONY: install
-
 lint:
 	@cargo clippy --fix --allow-dirty --allow-staged
 .PHONY: lint
@@ -34,10 +30,6 @@ lint_check:
 test: build
 	@cargo test --locked
 .PHONY: test
-
-uninstall:
-	@cargo uninstall whoisthere
-.PHONY: uninstall
 
 update-lock-file:
 	@cargo update

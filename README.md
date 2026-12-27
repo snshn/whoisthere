@@ -29,7 +29,7 @@ let whois_response = "
 ";
 
 let domain_props =
-    parse_domain_whois_info("example.co.uk", whois_response).expect("unsupported TLD");
+    parse_domain_whois_info("example.co.uk", whois_response).expect("TLD should be supported");
 
 assert_eq!(domain_props.name, "example.co.uk");
 assert_eq!(domain_props.whois_service, Some(WhoisService::Nominet));
@@ -58,6 +58,7 @@ assert_eq!(domain_props.status, Some(DomainStatus::Active));
 | `.uk`                                                                | Nominet       |
 
 Other ccTLDs, internationalized (`xn--`) TLDs, `.arpa`, `.int` and `.mil` return `Err(WhoIsThereError::UnsupportedTld)`.
+If you already know the registry's format (for example, an unlisted ccTLD using ICANN-format WHOIS), you can call `WhoisService::parse` directly.
 
 Since January 2025, gTLD registries no longer have to run WHOIS (only RDAP), and many have shut it down.
 
